@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Neon Quick Game</title>
+  <meta name="description" content="Shareable mini-game — modern neon vibe. Save as index.html and send the link/file to friends." />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg1:#06071a;
+      --bg2:#071227;
+      --card: rgba(255,255,255,0.03);
+      --glass: rgba(255,255,255,0.04);
+      --accent: #7c3aed;
+      --accent2:#00e5ff;
+      --muted: rgba(255,255,255,0.7);
+      --glass-border: rgba(255,255,255,0.06);
+      --success:#22c55e;
+      --danger:#ff6b6b;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%; margin:0; font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial; -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale}
+    body{
+      background: radial-gradient(circle at 10% 10%, rgba(124,58,237,0.08), transparent 8%),
+                  radial-gradient(circle at 90% 90%, rgba(0,229,255,0.04), transparent 10%),
+                  linear-gradient(180deg,var(--bg1) 0%, var(--bg2) 100%);
+      color: #eaf2ff;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:28px;
+      overflow:hidden;
+    }
+
+    /* Particles canvas overlay */
+    #bgCanvas { position: fixed; inset: 0; z-index: 0; pointer-events:none; }
+
+    .card{
+      width:100%;
+      max-width:760px;
+      background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-radius:16px;
+      padding:22px;
+      border:1px solid var(--glass-border);
+      box-shadow: 0 10px 40px rgba(2,6,23,0.7);
+      position:relative;
+      z-index: 2;
+      overflow:hidden;
+    }
+
+    .topbar{
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:12px;
+      margin-bottom:14px;
+    }
+    .brand{
+      display:flex;
+      gap:12px;
+      align-items:center;
+    }
+    .logo{
+      width:46px;height:46px;border-radius:10px;
+      background: linear-gradient(135deg,var(--accent),var(--accent2));
+      display:flex;align-items:center;justify-content:center;font-weight:800;color:white;box-shadow:0 6px 18px rgba(124,58,237,0.18);
+    }
+    h1{ margin:0; font-size:18px; letter-spacing:0.3px; }
+    .subtitle{ color:var(--muted); font-size:13px; margin-top:2px; }
+
+    .content{ display:grid; grid-template-columns: 360px 1fr; gap:18px; align-items:start; }
+    @media (max-width:800px){ .content{ grid-template-columns:1fr } .left-col{order:2} .right-col{order:1} }
+
+    .panel{
+      background:var(--card);
+      border-radius:12px;
+      padding:14px;
+      border:1px solid var(--glass-border);
+    }
+
+    /* left column: welcome + controls */
+    .play-area{ display:flex; flex-direction:column; gap:12px; align-items:stretch; }
+    .big-play{
+      display:flex; gap:12px; align-items:center; justify-content:space-between;
+    }
+    .btn {
+      border:0; cursor:pointer; font-weight:700; padding:12px 16px; border-radius:10px;
+      background:linear-gradient(90deg,var(--accent),var(--accent2)); color:#041025;
+      box-shadow:0 8px 24px rgba(0,0,0,0.35);
+    }
+    .btn.ghost{ background:transparent; color:var(--muted); border:1px solid var(--glass-border); font-weight:600; padding:10px 12px; }
+
+    .small{
+      font-size:13px; color:var(--muted);
+    }
+
+    /* right column: game area */
+    .question{
+      display:flex; flex-direction:column; gap:8px; margin-bottom:8px;
+    }
+    .q-title{ font-size:15px; margin:0; }
+    .q-desc{ font-size:13px; color:var(--muted); margin:0; }
+
+    input[type="text"]{
+      width:100%; padding:12px 14px; border-radius:10px;
+      background: rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.04);
+      color:inherit; outline:none; font-size:15px;
+    }
+
+    .actions{ display:flex; gap:10px; margin-top:8px; }
+    .submit{ background: linear-gradient(90deg,#00e5ff,#7c3aed); color:#041025; padding:10px 14px; border-radius:10px; border:0; font-weight:700; cursor:pointer; }
+    .secondary{ background:transparent; border:1px solid var(--glass-border); color:var(--muted); padding:10px 14px; border-radius:10px; cursor:pointer; }
+
+    .response-box{
+      margin-top:12px; min-height:56px; padding:12px; border-radius:10px; background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.005));
+      border:1px solid rgba(255,255,255,0.02); font-size:15px; display:flex; align-items:center;
+    }
+
+    .progress{ display:flex; gap:8px; align-items:center; justify-content:space-between; margin-top:12px; }
+    .progress-bar{ height:10px; background:rgba(255,255,255,0.03); border-radius:999px; overflow:hidden; flex:1; margin-left:10px; margin-right:10px; }
+    .progress-fill{ height:100%; background: linear-gradient(90deg,#00e5ff,#7c3aed); width:0%; transition:width 400ms cubic-bezier(.2,.9,.3,1); }
+
+    .q-list{ display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+    .q-pill{ padding:8px 10px; border-radius:999px; background:transparent; color:var(--muted); border:1px dashed rgba(255,255,255,0.02); font-size:13px; }
+
+    footer{ margin-top:12px; font-size:12px; color:var(--muted); display:flex; justify-content:space-between; gap:12px; align-items:center; flex-wrap:wrap; }
+    .small-note{ color:var(--muted); font-size:12px; }
+
+    /* Typing cursor for reply */
+    .typing { font-family: inherit; white-space:pre-wrap; line-height:1.4; font-size:15px; }
+
+    /* Confetti canvas sits above card */
+    #confetti { position: absolute; inset:0; z-index:3; pointer-events:none; }
+
+  </style>
+</head>
+<body>
+  <canvas id="bgCanvas"></canvas>
+  <div class="card" role="main" aria-labelledby="gametitle">
+    <div id="confetti"></div>
+
+    <div class="topbar">
+      <div class="brand">
+        <div class="logo">NG</div>
+        <div>
+          <h1 id="gametitle">Neon Quick Game</h1>
+          <div class="subtitle">Modern vibe · Play, type and share — works on mobile</div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:10px;align-items:center">
+        <div class="small-note" id="savedNote">No saved session</div>
+        <button id="resetAll" class="btn ghost" title="Clear saved answers">Reset</button>
+      </div>
+    </div>
+
+    <div class="content">
+      <!-- LEFT: Welcome / controls -->
+      <div class="left-col panel play-area">
+        <div class="big-play">
+          <div>
+            <div style="font-weight:800; font-size:18px">Ready to play?</div>
+            <div class="small">A short, shareable quiz with fun replies. No network required.</div>
+          </div>
+          <div>
+            <button id="playBtn" class="btn">Play ▶</button>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+          <button id="resumeBtn" class="btn ghost">Resume</button>
+          <button id="shareBtn" class="btn ghost">How to share</button>
+        </div>
+
+        <div style="margin-top:12px;">
+          <div style="font-weight:700; font-size:13px;margin-bottom:6px">Game features</div>
+          <ul style="margin:0;padding-left:18px;color:var(--muted);line-height:1.6">
+            <li>4 Questions with progress</li>
+            <li>Typing animation for responses</li>
+            <li>Local save so friends can come back</li>
+            <li>Confetti + sounds on finish</li>
+          </ul>
+        </div>
+
+        <div style="margin-top:auto">
+          <div style="font-weight:700; font-size:13px; margin-bottom:6px">Tips</div>
+          <div class="small" style="color:var(--muted)">
+            Save this file and send it as <code>index.html</code> or host it on GitHub Pages / Netlify / Vercel for a shareable link.
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Game -->
+      <div class="right-col panel" id="gamePanel" aria-live="polite">
+        <!-- Game content will be injected -->
+        <div id="gameInner">
+          <div style="text-align:center; padding:26px 8px;">
+            <div style="font-size:16px; font-weight:800">Welcome</div>
+            <div class="small" style="margin-top:8px; color:var(--muted)">Click Play to begin. Your answers are stored locally on this device.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      <div class="small-note">Made with 🔮 — Neon Quick Game</div>
+      <div style="display:flex; gap:8px; align-items:center">
+        <div id="progressText" class="small-note">0 / 0</div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- JavaScript: game logic, UI, sounds, confetti -->
+  <script>
+    /**************
+     * CONFIG
+     **************/
+    const QUESTIONS = [
+      { id: 'q1', q: 'What is your favourite class??', hint: 'Type a number (for example: 10)' },
+      { id: 'q2', q: "What's your best subject?", hint: 'Type any short answer' },
+      { id: 'q3', q: 'Who is your best friend?', hint: 'Type a name or nickname' },
+      { id: 'q4', q: 'Pick a lucky number', hint: 'Type a number' }
+    ];
+
+    // Mapping for playful responses (defaults)
+    const DEFAULT_RESPONSES = {
+      q1_special: "Legendary — special choice! ✨",
+      q1_other: "Write 10",
+      generic_ok: (ans) => `Nice — "${ans}" sounds cool!`,
+      finished: "All done — awesome! 🎉"
+    };
+
+    /**************
+     * STATE
+     **************/
+    let state = {
+      idx: 0,
+      answers: {}, // id -> answer
+      started: false
+    };
+
+    const storageKey = 'neon_quickgame_v1';
+
+    /**************
+     * DOM refs
+     **************/
+    const playBtn = document.getElementById('playBtn');
+    const resumeBtn = document.getElementById('resumeBtn');
+    const resetAll = document.getElementById('resetAll');
+    const shareBtn = document.getElementById('shareBtn');
+    const gameInner = document.getElementById('gameInner');
+    const savedNote = document.getElementById('savedNote');
+    const progressText = document.getElementById('progressText');
+
+    /**************
+     * UTIL: Save / Load
+     **************/
+    function saveState(){
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(state));
+        savedNote.textContent = 'Saved locally';
+      } catch(e){
+        console.warn('Save failed', e);
+        savedNote.textContent = 'Unable to save';
+      }
+    }
+    function loadState(){
+      try {
+        const raw = localStorage.getItem(storageKey);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.answers) {
+          state = parsed;
+          savedNote.textContent = 'Session loaded';
+          return true;
+        }
+      } catch(e){ console.warn('Load failed', e); }
+      savedNote.textContent = 'No saved session';
+      return false;
+    }
+    function clearState(){
+      try {
+        localStorage.removeItem(storageKey);
+      } catch(e){}
+      state = { idx:0, answers:{} , started:false};
+      savedNote.textContent = 'No saved session';
+    }
+
+    /**************
+     * UI: Render question panel
+     **************/
+    function renderGame(){
+      const total = QUESTIONS.length;
+      progressText.textContent = `${state.idx + 1} / ${total}`;
+      // build HTML
+      if (state.idx >= total) {
+        // finished screen
+        gameInner.innerHTML = `
+          <div style="text-align:center; padding:18px;">
+            <div style="font-size:18px; font-weight:800; margin-bottom:8px">${DEFAULT_RESPONSES.finished}</div>
+            <div class="small" style="color:var(--muted); margin-bottom:12px">You answered:</div>
+            <div style="text-align:left; max-height:160px; overflow:auto; margin-bottom:12px">
+              ${QUESTIONS.map(q => `<div style="padding:8px;border-radius:8px;margin-bottom:8px;background:rgba(255,255,255,0.01);border:1px solid rgba(255,255,255,0.02)"><strong>${q.q}</strong><div style="color:var(--muted);margin-top:6px">${escapeHtml(state.answers[q.id] ?? '—')}</div></div>`).join('')}
+            </div>
+            <div style="display:flex;gap:10px;justify-content:center">
+              <button id="restartBtn" class="btn">Play again</button>
+              <button id="clearBtn" class="btn ghost">Clear saved</button>
+            </div>
+          </div>
+        `;
+        // play confetti and sound
+        playFinishEffects();
+        // hook buttons
+        setTimeout(()=>{
+          const restart = document.getElementById('restartBtn');
+          const clearBtn = document.getElementById('clearBtn');
+          if (restart) restart.addEventListener('click', ()=>{ state.idx = 0; state.answers = {}; state.started = true; saveState(); renderGame(); });
+          if (clearBtn) clearBtn.addEventListener('click', ()=>{ clearState(); renderGame(); });
+        }, 80);
+        return;
+      }
+
+      const q = QUESTIONS[state.idx];
+      const prevAnswer = state.answers[q.id] ?? '';
+
+      gameInner.innerHTML = `
+        <div style="padding:6px 2px">
+          <div class="question">
+            <div style="display:flex; justify-content:space-between; align-items:center">
+              <div>
+                <div class="q-title">${escapeHtml(q.q)}</div>
+                <div class="q-desc small" style="margin-top:4px">${escapeHtml(q.hint)}</div>
+              </div>
+              <div style="text-align:right">
+                <div class="small" style="color:var(--muted)">Question ${state.idx + 1} of ${QUESTIONS.length}</div>
+                <div style="height:8px"></div>
+                <div class="q-list">
+                  ${QUESTIONS.map((_, i) => `<div class="q-pill" style="${i === state.idx ? 'background:linear-gradient(90deg,var(--accent),var(--accent2)); color:#041025; border:0' : ''}">${i+1}</div>`).join('')}
+                </div>
+              </div>
+            </div>
+
+            <input id="answerInput" type="text" placeholder="${escapeHtml(q.hint)}" value="${escapeHtml(prevAnswer)}" aria-label="Answer" />
+            <div class="actions">
+              <button id="submitAnswer" class="submit">Submit</button>
+              <button id="skipBtn" class="secondary">Skip</button>
+              <button id="saveBtn" class="secondary">Save</button>
+            </div>
+
+            <div id="responseBox" class="response-box" aria-live="polite"></div>
+
+            <div class="progress" style="margin-top:12px">
+              <div style="font-size:13px; color:var(--muted)">Progress</div>
+              <div class="progress-bar"><div id="progressFill" class="progress-fill" style="width:${Math.round(((state.idx)/QUESTIONS.length)*100)}%"></div></div>
+              <div style="font-size:13px; color:var(--muted)">${state.idx}/${QUESTIONS.length}</div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // add event listeners
+      const input = document.getElementById('answerInput');
+      const submit = document.getElementById('submitAnswer');
+      const skip = document.getElementById('skipBtn');
+      const saveBtn = document.getElementById('saveBtn');
+      const responseBox = document.getElementById('responseBox');
+
+      input.focus();
+      input.addEventListener('keydown', (e)=>{ if (e.key === 'Enter') submit.click(); });
+
+      submit.addEventListener('click', ()=>{
+        const raw = input.value.trim();
+        if (raw === '') {
+          showTyped(responseBox, "Please enter an answer (or press Skip).");
+          return;
+        }
+        // special logic for first question (q1)
+        if (q.id === 'q1') {
+          // treat numeric inputs: exact 10 is special; any other integer -> "Write 10"
+          if (/^[+-]?\d+$/.test(raw)) {
+            const val = parseInt(raw,10);
+            if (val === 10) {
+              showTyped(responseBox, DEFAULT_RESPONSES.q1_special);
+              state.answers[q.id] = raw;
+              state.idx++;
+              state.started = true;
+              saveState();
+              setTimeout(renderGame, 900);
+              return;
+            } else {
+              showTyped(responseBox, DEFAULT_RESPONSES.q1_other);
+              // save the answer regardless
+              state.answers[q.id] = raw;
+              state.started = true;
+              saveState();
+              return;
+            }
+          } else {
+            showTyped(responseBox, "Please enter a whole number for this question (e.g. 10).");
+            return;
+          }
+        }
+
+        // for other questions, accept any answer
+        state.answers[q.id] = raw;
+        state.idx++;
+        state.started = true;
+        saveState();
+        playClickTone();
+        setTimeout(()=>{ renderGame(); }, 700);
+      });
+
+      skip.addEventListener('click', ()=>{
+        // record as empty and advance
+        state.answers[q.id] = '';
+        state.idx++;
+        state.started = true;
+        saveState();
+        renderGame();
+      });
+
+      saveBtn.addEventListener('click', ()=>{
+        state.answers[q.id] = input.value.trim();
+        state.started = true;
+        saveState();
+        showTyped(responseBox, "Saved locally — you can resume later.");
+      });
+
+    }
+
+    /**************
+     * Small helpers
+     **************/
+    function escapeHtml(s){
+      return String(s || '').replace(/[&<>"']/g, (m)=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    /**************
+     * Typing animation for responses
+     **************/
+    let typingTimer = null;
+    function showTyped(container, text, speed=18){
+      if (!container) return;
+      // clear previous
+      container.innerHTML = '';
+      const span = document.createElement('div');
+      span.className = 'typing';
+      container.appendChild(span);
+      let i=0;
+      if (typingTimer) clearInterval(typingTimer);
+      playTypeTone();
+      typingTimer = setInterval(()=>{
+        span.textContent = text.slice(0, ++i);
+        if (i >= text.length) {
+          clearInterval(typingTimer);
+          typingTimer = null;
+        }
+      }, speed);
+    }
+
+    /**************
+     * Sounds: basic WebAudio tones for clicks, type, finish
+     **************/
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+    function ensureAudio(){
+      if (!audioCtx) audioCtx = new AudioCtx();
+    }
+    function playClickTone(){
+      try {
+        ensureAudio();
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = 'sine';
+        o.frequency.value = 880;
+        g.gain.value = 0.02;
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start();
+        o.stop(audioCtx.currentTime + 0.06);
+      } catch(e){}
+    }
+    function playTypeTone(){
+      try {
+        ensureAudio();
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = 'triangle';
+        o.frequency.value = 600;
+        g.gain.value = 0.01;
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start();
+        o.stop(audioCtx.currentTime + 0.02);
+      } catch(e){}
+    }
+    function playFinishTone(){
+      try {
+        ensureAudio();
+        const now = audioCtx.currentTime;
+        const o1 = audioCtx.createOscillator(), o2 = audioCtx.createOscillator(), g=audioCtx.createGain();
+        o1.type='sine'; o2.type='sine';
+        o1.frequency.value = 880; o2.frequency.value = 660;
+        g.gain.value = 0.02;
+        o1.connect(g); o2.connect(g); g.connect(audioCtx.destination);
+        o1.start(now); o2.start(now);
+        o1.stop(now + 0.35); o2.stop(now + 0.35);
+      } catch(e){}
+    }
+
+    /**************
+     * Finish effects: confetti + sound
+     **************/
+    function playFinishEffects(){
+      playFinishTone();
+      launchConfetti();
+    }
+
+    /**************
+     * Confetti (simple particles)
+     **************/
+    // we'll append canvas to #confetti and draw simple rectangles that fall
+    function launchConfetti(){
+      const container = document.getElementById('confetti');
+      const w = container.clientWidth || container.offsetWidth || 600;
+      const h = container.clientHeight || container.offsetHeight || 300;
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      c.style.position = 'absolute'; c.style.left=0; c.style.top=0;
+      container.appendChild(c);
+      const ctx = c.getContext('2d');
+      const pieces = [];
+      const colors = ['#7c3aed','#00e5ff','#ffd166','#ff6b6b','#22c55e'];
+      for (let i=0;i<80;i++){
+        pieces.push({
+          x: Math.random()*w,
+          y: Math.random()*-h,
+          vx: (Math.random()-0.5)*3,
+          vy: Math.random()*3+2,
+          s: Math.random()*8+6,
+          rot: Math.random()*360,
+          color: colors[Math.floor(Math.random()*colors.length)],
+          rrate: (Math.random()-0.5)*6
+        });
+      }
+      let t0 = performance.now();
+      function draw(){
+        const t = performance.now();
+        const dt = (t - t0)/16.666;
+        t0 = t;
+        ctx.clearRect(0,0,w,h);
+        for (const p of pieces){
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.rot += p.rrate * dt;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot * Math.PI / 180);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.s/2, -p.s/2, p.s, p.s*0.6);
+          ctx.restore();
+        }
+        // remove pieces that are off-screen; end after ~3s
+        if (performance.now() - t0 < 6000) requestAnimationFrame(draw);
+      }
+      draw();
+      // remove canvas after 4s
+      setTimeout(()=>{ try{ container.removeChild(c); }catch(e){} }, 4000);
+    }
+
+    /**************
+     * Background particles (canvas)
+     **************/
+    (function setupBG(){
+      const canvas = document.getElementById('bgCanvas');
+      const ctx = canvas.getContext('2d');
+      let W = canvas.width = innerWidth;
+      let H = canvas.height = innerHeight;
+      const parts = [];
+      for (let i=0;i<60;i++){
+        parts.push({ x: Math.random()*W, y: Math.random()*H, r: Math.random()*1.6+0.2, vx:(Math.random()-0.5)*0.2, vy:(Math.random()-0.5)*0.2, hue: Math.random()*360 });
+      }
+      function resize(){ W = canvas.width = innerWidth; H = canvas.height = innerHeight; }
+      addEventListener('resize', resize);
+      function anim(){
+        ctx.clearRect(0,0,W,H);
+        for (const p of parts){
+          p.x += p.vx; p.y += p.vy;
+          if (p.x < 0) p.x = W;
+          if (p.x > W) p.x = 0;
+          if (p.y < 0) p.y = H;
+          if (p.y > H) p.y = 0;
+          const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 60);
+          g.addColorStop(0, `hsla(${p.hue},75%,60%,0.06)`);
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r*8, 0, Math.PI*2);
+          ctx.fill();
+        }
+        requestAnimationFrame(anim);
+      }
+      anim();
+    })();
+
+    /**************
+     * Init & Events
+     **************/
+    playBtn.addEventListener('click', ()=>{
+      state.started = true;
+      if (!loadState()) {
+        state = { idx:0, answers:{}, started:true };
+        saveState();
+      }
+      renderGame();
+    });
+
+    resumeBtn.addEventListener('click', ()=>{
+      const ok = loadState();
+      if (!ok) {
+        state = { idx:0, answers:{}, started:false };
+        savedNote.textContent = 'No saved session to resume';
+        renderGame();
+      } else {
+        renderGame();
+      }
+    });
+
+    resetAll.addEventListener('click', ()=>{
+      if (confirm('Clear saved answers and restart?')) {
+        clearState();
+        renderGame();
+      }
+    });
+
+    shareBtn.addEventListener('click', ()=>{
+      // show a friendly modal-like alert with instructions
+      alert('To share: save this file as index.html and send it to your friends OR host it on GitHub Pages / Netlify / Vercel for a public link.\n\nTip: Compress into zip if your messenger blocks .html attachments.');
+    });
+
+    // Load any existing state on page open
+    (function onLoad(){
+      const loaded = loadState();
+      if (loaded) {
+        // if there is a saved state, show resume suggestion
+        savedNote.textContent = 'Saved session available · Click Resume';
+      }
+      // initial render is the welcome screen; progress 0
+      progressText.textContent = `0 / ${QUESTIONS.length}`;
+    })();
+
+    /**************
+     * Small safety: ask user gesture before enabling audio on some browsers
+     **************/
+    // click anywhere on document to activate audio context (for sounds)
+    document.addEventListener('click', function once(){
+      try { ensureAudio(); } catch(e){}
+      document.removeEventListener('click', once);
+    });
+
+  </script>
+</body>
+</html>
